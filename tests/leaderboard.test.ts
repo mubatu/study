@@ -73,6 +73,34 @@ describe("leaderboard ranking", () => {
     ]);
   });
 
+  it("does not show a timer left running past its cap as studying", () => {
+    const nowMs = Date.parse("2026-06-06T12:00:00Z");
+    const entries = rankLeaderboardSessions(
+      [
+        {
+          user_id: "forgot",
+          display_name: "Forgot",
+          started_at_ms: Date.parse("2026-06-06T06:00:00Z"),
+          ended_at_ms: null,
+        },
+        {
+          user_id: "active",
+          display_name: "Active",
+          started_at_ms: Date.parse("2026-06-06T11:00:00Z"),
+          ended_at_ms: null,
+        },
+      ],
+      rangeStart,
+      nowMs,
+    );
+
+    expect(entries.map((entry) => [entry.user.displayName, entry.isStudying]))
+      .toEqual([
+        ["Forgot", false],
+        ["Active", true],
+      ]);
+  });
+
   it("omits sessions with no overlap or rounded study time", () => {
     const entries = rankLeaderboardSessions(
       [

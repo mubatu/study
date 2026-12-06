@@ -15,10 +15,12 @@ import type {
   UserProfile,
 } from "../shared/contracts";
 import {
+  isStretchCounting,
   MAX_SESSION_DURATION_MS,
   studyDayKeyForInstant,
   studyDayBounds,
 } from "../shared/studyTime";
+import { ForgottenTimerDialog } from "./components/ForgottenTimerDialog";
 import { Leaderboard } from "./components/Leaderboard";
 import { StudyCalendar } from "./components/StudyCalendar";
 import { StudyAdjustmentSheet } from "./components/StudyAdjustmentSheet";
@@ -63,6 +65,12 @@ function App() {
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   // The state a timer button asked for, while that request is in flight.
   const [pendingState, setPendingState] = useState<StudyState | null>(null);
+  // Pause or Stop asked for while the timer sat past its three-hour cap; the
+  // person first says how much of that stretch they studied.
+  const [forgottenTarget, setForgottenTarget] = useState<
+    "paused" | "resting" | null
+  >(null);
+  const [forgottenError, setForgottenError] = useState<string | null>(null);
   const [notePending, setNotePending] = useState(false);
   const [adjustmentOpen, setAdjustmentOpen] = useState(false);
   const [adjustmentPending, setAdjustmentPending] = useState(false);
@@ -83,6 +91,8 @@ function App() {
     setAdjustmentOpen(false);
     setAdjustmentError(null);
     setLeaderboardError(null);
+    setForgottenTarget(null);
+    setForgottenError(null);
   }, []);
 
   const loadSession = useCallback(async () => {
@@ -233,7 +243,7 @@ function App() {
   );
 
   const liveValues = useMemo(() => {
-    if (!dashboard) return { activeSeconds: 0, todaySeconds: 0 };
+    if (!dashboard) return { activeSeconds: 0, todaySeconds: 0, capped: false };
 
     const serverMs = new Date(dashboard.serverTime).getTime();
     const elapsedSinceSnapshotMs = Math.max(0, clockMs - snapshotReceivedAt);
@@ -270,16 +280,32 @@ function App() {
       todaySeconds:
         dashboard.currentDay.totalSeconds +
         creditedSinceSnapshotSeconds,
+      capped:
+        dashboard.state === "studying" &&
+        activeSinceMs !== null &&
+        !isStretchCounting(activeSinceMs, serverMs + elapsedSinceSnapshotMs),
     };
   }, [clockMs, dashboard, snapshotReceivedAt]);
 
-  async function handleStateChange(nextState: StudyState) {
+  function handleStateChange(nextState: StudyState) {
+    if (!profile || !dashboard || pendingState) return;
+    if (nextState !== "studying" && liveValues.capped) {
+      setForgottenError(null);
+      setForgottenTarget(nextState);
+      return;
+    }
+    void changeState(nextState);
+  }
+
+  async function changeState(nextState: StudyState, studiedMinutes?: number) {
     if (!profile || !dashboard || pendingState) return;
     setPendingState(nextState);
     setError(null);
+    setForgottenError(null);
 
     try {
-      await setStudyState(nextState);
+      await setStudyState(nextState, studiedMinutes);
+      setForgottenTarget(null);
       const [dashboardResult, leaderboardResult] = await Promise.allSettled([
         getDashboard(month),
         getLeaderboard(leaderboardPeriod),
@@ -302,11 +328,12 @@ function App() {
         clearSignedInState();
         return;
       }
-      setError(
+      const message =
         requestError instanceof Error
           ? requestError.message
-          : "Could not update your timer.",
-      );
+          : "Could not update your timer.";
+      if (studiedMinutes === undefined) setError(message);
+      else setForgottenError(message);
     } finally {
       setPendingState(null);
     }
@@ -337,6 +364,10 @@ function App() {
         };
       });
     } catch (requestError) {
+      if (isUnauthorized(requestError)) {
+        clearSignedInState();
+        return;
+      }
       setNoteError(
         requestError instanceof Error
           ? requestError.message
@@ -436,6 +467,10 @@ function App() {
       }
       setAdjustmentOpen(false);
     } catch (requestError) {
+      if (isUnauthorized(requestError)) {
+        clearSignedInState();
+        return;
+      }
       setAdjustmentError(
         requestError instanceof Error
           ? requestError.message
@@ -528,8 +563,19 @@ function App() {
             activeSeconds={liveValues.activeSeconds}
             todaySeconds={liveValues.todaySeconds}
             pendingState={pendingState}
-            onStateChange={(nextState) => void handleStateChange(nextState)}
+            capped={liveValues.capped}
+            onStateChange={handleStateChange}
           />
+          {forgottenTarget && liveValues.capped && dashboard.activeSince ? (
+            <ForgottenTimerDialog
+              activeSince={dashboard.activeSince}
+              targetState={forgottenTarget}
+              pending={pendingState !== null}
+              error={forgottenError}
+              onClose={() => setForgottenTarget(null)}
+              onConfirm={(minutes) => void changeState(forgottenTarget, minutes)}
+            />
+          ) : null}
           <Leaderboard
             data={leaderboard}
             period={leaderboardPeriod}

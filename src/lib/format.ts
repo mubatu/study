@@ -34,6 +34,19 @@ export function formatTimeOfDay(isoTime: string): string {
   return timeOfDayFormatter.format(new Date(isoTime));
 }
 
+const instantDateFormatter = new Intl.DateTimeFormat("en", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  timeZone: STUDY_TIME_ZONE,
+});
+
+// The Istanbul calendar date of an instant, which before 06:00 is a day later
+// than the study day it belongs to.
+export function formatInstantDate(isoTime: string): string {
+  return instantDateFormatter.format(new Date(isoTime));
+}
+
 export function currentStudyMonth(timestampMs = Date.now()): string {
   return studyDayKeyForInstant(timestampMs).slice(0, 7);
 }

@@ -128,6 +128,32 @@ describe("worker router", () => {
     expect(insert?.params[0]).toBe(sessionUser.id);
   });
 
+  it("rejects notes for future days and days before the first", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-06-06T10:00:00Z"));
+    for (const date of ["2026-06-07", "2026-05-31"]) {
+      const { env, statements } = createEnv();
+      const response = await worker.fetch(
+        apiRequest("/api/note", {
+          method: "PUT",
+          headers: { Cookie: "study_session=token" },
+          body: JSON.stringify({ date, text: "Plans" }),
+        }),
+        env,
+      );
+
+      expect(response.status).toBe(400);
+      expect(statements.some(({ sql }) => sql.includes("daily_notes"))).toBe(false);
+    }
+    vi.restoreAllMocks();
+  });
+
+  it("marks API responses as JSON that must not be sniffed", async () => {
+    const { env } = createEnv();
+    const response = await worker.fetch(apiRequest("/api/missing"), env);
+
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
   describe("admin adjustments", () => {
     function adjust(env: Env, body: Record<string, unknown>) {
       return worker.fetch(

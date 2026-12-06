@@ -1,8 +1,5 @@
 import { FormEvent, useState } from "react";
-import type {
-  ProfileSetupMode,
-  UserProfile,
-} from "../../shared/contracts";
+import type { UserProfile } from "../../shared/contracts";
 import { isUnauthorized, signInWithGoogle } from "../lib/api";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { BookMark } from "./Icons";
@@ -18,15 +15,12 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function LoginScreen({ googleClientId, onSignedIn }: LoginScreenProps) {
   const [credential, setCredential] = useState<string | null>(null);
-  const [setupMode, setSetupMode] = useState<ProfileSetupMode | null>(null);
-  const [suggestedName, setSuggestedName] = useState("");
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function resetSetup() {
     setCredential(null);
-    setSetupMode(null);
     setName("");
   }
 
@@ -41,7 +35,7 @@ export function LoginScreen({ googleClientId, onSignedIn }: LoginScreenProps) {
         return;
       }
       setCredential(nextCredential);
-      setSuggestedName(result.suggestedName);
+      setName(result.suggestedName);
     } catch (requestError) {
       setError(errorMessage(requestError, "Could not sign in with Google."));
     } finally {
@@ -49,16 +43,10 @@ export function LoginScreen({ googleClientId, onSignedIn }: LoginScreenProps) {
     }
   }
 
-  function chooseMode(mode: ProfileSetupMode) {
-    setSetupMode(mode);
-    setName(mode === "create" ? suggestedName : "");
-    setError(null);
-  }
-
   async function handleSetup(event: FormEvent) {
     event.preventDefault();
     const cleanName = name.trim();
-    if (!credential || !setupMode || !cleanName) return;
+    if (!credential || !cleanName) return;
 
     setPending(true);
     setError(null);
@@ -66,7 +54,7 @@ export function LoginScreen({ googleClientId, onSignedIn }: LoginScreenProps) {
     try {
       const result = await signInWithGoogle({
         credential,
-        profile: { mode: setupMode, name: cleanName },
+        profile: { name: cleanName },
       });
       if (result.status === "signed_in") {
         onSignedIn(result.user, result.isAdmin);
@@ -106,23 +94,9 @@ export function LoginScreen({ googleClientId, onSignedIn }: LoginScreenProps) {
           ) : (
             <p className="error-message">Google sign-in is not configured yet.</p>
           )
-        ) : setupMode === null ? (
-          <div className="profile-setup">
-            <h2>Have you used Study with a name before?</h2>
-            <div className="setup-choices">
-              <button type="button" onClick={() => chooseMode("claim")}>
-                Yes, link my old profile
-              </button>
-              <button type="button" onClick={() => chooseMode("create")}>
-                No, I'm new here
-              </button>
-            </div>
-          </div>
         ) : (
           <form className="profile-setup" onSubmit={handleSetup}>
-            <label htmlFor="profile-name">
-              {setupMode === "claim" ? "The name you used before" : "Your name"}
-            </label>
+            <label htmlFor="profile-name">Your name</label>
             <div className="name-field">
               <input
                 id="profile-name"
@@ -139,19 +113,8 @@ export function LoginScreen({ googleClientId, onSignedIn }: LoginScreenProps) {
               </button>
             </div>
             <p className="privacy-note">
-              {setupMode === "claim"
-                ? "Your study history moves to this Google account. Each name can be linked only once."
-                : "This name appears on the shared leaderboard."}
+              This name appears on the shared leaderboard.
             </p>
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => chooseMode(setupMode === "claim" ? "create" : "claim")}
-            >
-              {setupMode === "claim"
-                ? "I'm new here instead"
-                : "I used Study with a name before"}
-            </button>
           </form>
         )}
 

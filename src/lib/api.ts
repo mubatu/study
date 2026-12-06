@@ -28,26 +28,47 @@ export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiRequestError && error.status === 401;
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
-    },
-  });
+// Status 0 means the request never got an answer from Study.
+const OFFLINE_MESSAGE = "Could not reach Study. Check your connection and try again.";
+const SERVER_MESSAGE = "Study is having trouble right now. Try again in a moment.";
 
-  const body = (await response.json()) as T | ApiError;
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...init?.headers,
+      },
+    });
+  } catch (fetchError) {
+    // Callers that cancel a request check their own signal.
+    if (init?.signal?.aborted) throw fetchError;
+    throw new ApiRequestError(0, OFFLINE_MESSAGE);
+  }
+
+  let body: T | ApiError | null = null;
+  try {
+    body = (await response.json()) as T | ApiError;
+  } catch {
+    // Not JSON, e.g. an HTML error page from Cloudflare in front of the Worker.
+    body = null;
+  }
 
   if (!response.ok) {
     throw new ApiRequestError(
       response.status,
-      typeof body === "object" && body !== null && "error" in body
+      typeof body === "object" &&
+        body !== null &&
+        "error" in body &&
+        typeof body.error === "string"
         ? body.error
-        : "Something went wrong.",
+        : SERVER_MESSAGE,
     );
   }
 
+  if (body === null) throw new ApiRequestError(response.status, SERVER_MESSAGE);
   return body as T;
 }
 
@@ -89,10 +110,17 @@ export function getMonthlyActivity(
   return request<MonthlyActivityResponse>(`/api/activity?${params}`, { signal });
 }
 
-export function setStudyState(state: StudyState): Promise<StateResponse> {
+// studiedMinutes answers how much of a stretch left running past the
+// three-hour cap was really studied; it is only sent when stopping one.
+export function setStudyState(
+  state: StudyState,
+  studiedMinutes?: number,
+): Promise<StateResponse> {
   return request<StateResponse>("/api/state", {
     method: "PUT",
-    body: JSON.stringify({ state }),
+    body: JSON.stringify(
+      studiedMinutes === undefined ? { state } : { state, studiedMinutes },
+    ),
   });
 }
 

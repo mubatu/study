@@ -9,7 +9,7 @@ import { buildDashboard } from "../lib/dashboard";
 import type { Env } from "../lib/env";
 import { HttpError, json, readJson } from "../lib/http";
 import {
-  requireAdjustmentDate,
+  requireStudyDateUpTo,
   requireAdjustmentMinutes,
   requireAdjustmentOperation,
   requireUserId,
@@ -41,7 +41,7 @@ export async function putAdjustment(
   const nowMs = Date.now();
   const today = studyDayKeyForInstant(nowMs);
   const studyDate =
-    body.date === undefined ? today : requireAdjustmentDate(body.date, today);
+    body.date === undefined ? today : requireStudyDateUpTo(body.date, today);
   const month = studyDate.slice(0, 7);
 
   const dashboard = await buildDashboard(

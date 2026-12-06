@@ -64,6 +64,8 @@ export function StudyCalendar({
   const [noteDraft, setNoteDraft] = useState(selectedNote);
   const noteLength = Array.from(noteDraft).length;
   const noteChanged = noteDraft !== selectedNote;
+  // Notes can be written for today and earlier days, never ahead of time.
+  const noteLocked = selectedDate > currentDate;
 
   useEffect(() => {
     setNoteDraft(selectedNote);
@@ -71,7 +73,7 @@ export function StudyCalendar({
 
   function handleNoteSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!noteChanged || notePending) return;
+    if (!noteChanged || notePending || noteLocked) return;
     void onSaveNote(selectedDate, noteDraft);
   }
 
@@ -221,8 +223,12 @@ export function StudyCalendar({
             value={noteDraft}
             rows={3}
             maxLength={MAX_DAILY_NOTE_LENGTH}
-            disabled={notePending}
-            placeholder="What did you focus on?"
+            disabled={notePending || noteLocked}
+            placeholder={
+              noteLocked
+                ? "You can add a note once this day arrives."
+                : "What did you focus on?"
+            }
             onChange={(event) => setNoteDraft(event.target.value)}
           />
           <div className="day-note-actions">
@@ -231,7 +237,10 @@ export function StudyCalendar({
             ) : (
               <span>Shared with this profile</span>
             )}
-            <button type="submit" disabled={!noteChanged || notePending}>
+            <button
+              type="submit"
+              disabled={!noteChanged || notePending || noteLocked}
+            >
               {notePending
                 ? "Saving..."
                 : !noteChanged && selectedNote

@@ -141,7 +141,7 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("signs in with Google and links an existing name profile", async () => {
+  it("signs in with Google and names a new profile", async () => {
     const google = stubGoogleIdentity();
     const fetchMock = stubApi(async (input, init) => {
       const url = String(input);
@@ -149,7 +149,7 @@ describe("App", () => {
         const body = JSON.parse(String(init?.body));
         return jsonResponse(
           body.profile
-            ? { status: "signed_in", user: profile }
+            ? { status: "signed_in", user: profile, isAdmin: false }
             : { status: "needs_profile", suggestedName: "Batu Han" },
         );
       }
@@ -169,43 +169,27 @@ describe("App", () => {
     );
 
     act(() => google.signIn("google-token"));
-    await user.click(
-      await screen.findByRole("button", { name: "Yes, link my old profile" }),
-    );
-    await user.type(screen.getByLabelText("The name you used before"), "Batu");
+    const nameField = await screen.findByLabelText("Your name");
+    expect(nameField).toHaveValue("Batu Han");
+    expect(
+      screen.queryByRole("button", { name: /link my old profile/i }),
+    ).not.toBeInTheDocument();
+
+    await user.clear(nameField);
+    await user.type(nameField, "Batu");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(await screen.findByText("Studying as")).toBeInTheDocument();
-    expect(screen.getAllByText("3h 42m")).toHaveLength(4);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/google",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
           credential: "google-token",
-          profile: { mode: "claim", name: "Batu" },
+          profile: { name: "Batu" },
         }),
       }),
     );
-  });
-
-  it("prefills the Google name for a new profile", async () => {
-    const google = stubGoogleIdentity();
-    stubApi(async () =>
-      jsonResponse({ status: "needs_profile", suggestedName: "Batu Han" }),
-    null);
-    const user = userEvent.setup();
-
-    render(<App />);
-    await waitFor(() =>
-      expect(window.google?.accounts?.id?.renderButton).toHaveBeenCalled(),
-    );
-    act(() => google.signIn("google-token"));
-    await user.click(
-      await screen.findByRole("button", { name: "No, I'm new here" }),
-    );
-
-    expect(screen.getByLabelText("Your name")).toHaveValue("Batu Han");
   });
 
   it("restores a signed-in session and signs out", async () => {
@@ -345,10 +329,90 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText("03:00:00")).toBeInTheDocument();
-    expect(screen.getByText("Current session · 3h max without a break")).toBeInTheDocument();
+    expect(
+      screen.getByText("3-hour limit reached · Stop to log your time"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Stopped counting")).toBeInTheDocument();
     expect(
       screen.getByText("06:00 to 05:59, Istanbul time").parentElement,
     ).toHaveTextContent("3h");
+  });
+
+  it("asks how long a forgotten timer was studied before stopping it", async () => {
+    let serverState: DashboardResponse = {
+      ...dashboard,
+      state: "studying",
+      // 09:00 Istanbul; four hours ago, so the stretch passed its cap.
+      activeSince: "2026-06-06T06:00:00.000Z",
+    };
+    const stateBodies: unknown[] = [];
+    stubApi(async (input, init) => {
+      const url = String(input);
+      if (url.startsWith("/api/leaderboard")) {
+        return jsonResponse(todayLeaderboard);
+      }
+      if (url === "/api/state") {
+        stateBodies.push(JSON.parse(String(init?.body)));
+        serverState = { ...serverState, state: "resting", activeSince: null };
+        return jsonResponse({
+          state: "resting",
+          serverTime: serverState.serverTime,
+          activeSince: null,
+          carriedSeconds: 0,
+        });
+      }
+      return jsonResponse(serverState);
+    });
+    const user = userEvent.setup();
+
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "How long did you study?",
+    });
+    expect(dialog).toHaveTextContent("running since 09:00 on Saturday, June 6");
+    expect(dialog).toHaveTextContent("stopped counting at 12:00");
+    expect(stateBodies).toEqual([]);
+
+    await user.type(within(dialog).getByLabelText("Minutes studied"), "90");
+    expect(dialog).toHaveTextContent("Counts toward Saturday, June 6, 2026.");
+    await user.click(within(dialog).getByRole("button", { name: "Save and stop" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Start studying" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(stateBodies).toEqual([{ state: "resting", studiedMinutes: 90 }]);
+  });
+
+  it("keeps a forgotten timer running when the question is cancelled", async () => {
+    const stateRequests: string[] = [];
+    stubApi(async (input) => {
+      const url = String(input);
+      if (url === "/api/state") stateRequests.push(url);
+      if (url.startsWith("/api/leaderboard")) {
+        return jsonResponse(todayLeaderboard);
+      }
+      return jsonResponse({
+        ...dashboard,
+        state: "studying",
+        activeSince: "2026-06-06T06:00:00.000Z",
+      });
+    });
+    const user = userEvent.setup();
+
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Pause" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("button", { name: "Save and pause" }),
+    ).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Stopped counting")).toBeInTheDocument();
+    expect(stateRequests).toEqual([]);
   });
 
   it("pauses, resumes and stops the current session", async () => {

@@ -20,11 +20,10 @@ export interface AdminUsersResponse {
   users: AdminUserOption[];
 }
 
-export type ProfileSetupMode = "create" | "claim";
-
 export interface GoogleSignInRequest {
   credential: string;
-  profile?: { mode: ProfileSetupMode; name: string };
+  // Sent once a new Google account has picked its leaderboard name.
+  profile?: { name: string };
 }
 
 export type GoogleSignInResponse =

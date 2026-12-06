@@ -13,7 +13,7 @@ export function requireAdmin(user: SessionUser): void {
   if (!user.isAdmin) throw new HttpError(403, "Admin access is required.");
 }
 
-// Profiles with an email are the ones linked (or pre-linked) to a Google account.
+// Profiles with an email are the ones linked to a Google account.
 export async function getAdminUsers(
   _request: Request,
   env: Env,

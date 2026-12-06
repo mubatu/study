@@ -54,13 +54,9 @@ sets an `HttpOnly` session cookie that lasts 90 days. Every other `/api/*`
 route requires that cookie (enforced by the router in `worker/index.ts`) and acts on the
 signed-in user; clients never send their own user ID.
 
-On first sign-in a person either creates a new profile or links an existing
-name-only profile by typing that name. A name can be linked only once. To link
-a profile for someone in advance, set its email:
-
-```bash
-npx wrangler d1 execute study --remote --command "UPDATE users SET email = 'person@gmail.com' WHERE name_key = 'their name'"
-```
+On first sign-in a new Google account picks the name shown on the leaderboard,
+prefilled from the Google profile. Linking older name-only profiles has ended:
+every existing profile is already connected to a Google account.
 
 ## Checks
 

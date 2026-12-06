@@ -7,6 +7,7 @@ import {
 import type { Env } from "./env";
 
 export interface OpenStretch {
+  id: string;
   runId: string;
   startedAtMs: number;
   carriedMs: number;
@@ -22,6 +23,7 @@ export interface TimerSnapshot {
 }
 
 interface OpenStretchRow {
+  id: string;
   run_id: string;
   started_at_ms: number;
   carried_ms: number | null;
@@ -56,7 +58,7 @@ export async function readTimer(
 ): Promise<TimerSnapshot> {
   const [open, pause] = await Promise.all([
     env.DB.prepare(
-      `SELECT COALESCE(run_id, id) AS run_id, started_at_ms, carried_ms
+      `SELECT id, COALESCE(run_id, id) AS run_id, started_at_ms, carried_ms
          FROM study_sessions
         WHERE user_id = ?
           AND ended_at_ms IS NULL
@@ -74,7 +76,10 @@ export async function readTimer(
   ]);
 
   if (open) {
+    // A stretch past the three-hour cap still reads as studying: the person
+    // has to stop it and say how much of it they actually studied.
     const openStretch = {
+      id: open.id,
       runId: open.run_id,
       startedAtMs: open.started_at_ms,
       carriedMs: open.carried_ms ?? 0,

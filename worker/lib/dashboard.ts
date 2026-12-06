@@ -8,7 +8,7 @@ import type {
 } from "../../shared/contracts";
 import {
   aggregateSessions,
-  MAX_SESSION_DURATION_MS,
+  isStretchCounting,
   monthBounds,
   splitSessionsByStudyDay,
   studyDayBounds,
@@ -118,7 +118,7 @@ export async function buildDashboard(
       .filter(
         (session) =>
           session.ended_at_ms === null &&
-          nowMs < session.started_at_ms + MAX_SESSION_DURATION_MS,
+          isStretchCounting(session.started_at_ms, nowMs),
       )
       .map((session) => session.id),
   );

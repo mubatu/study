@@ -131,8 +131,8 @@ export function requireAdjustmentMinutes(input: unknown): number {
   return input;
 }
 
-// Adjustments may target any study day from the first one up to today.
-export function requireAdjustmentDate(input: unknown, today: string): string {
+// Notes and adjustments may target any study day from the first one up to today.
+export function requireStudyDateUpTo(input: unknown, today: string): string {
   const date = requireStudyDate(input);
 
   if (date < FIRST_STUDY_DATE) {

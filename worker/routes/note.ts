@@ -1,7 +1,8 @@
 import type { DailyNote, UserProfile } from "../../shared/contracts";
 import type { Env } from "../lib/env";
 import { json, readJson } from "../lib/http";
-import { normalizeDailyNote, requireStudyDate } from "../lib/validation";
+import { studyDayKeyForInstant } from "../../shared/studyTime";
+import { normalizeDailyNote, requireStudyDateUpTo } from "../lib/validation";
 
 interface NoteRequest {
   date?: unknown;
@@ -15,7 +16,10 @@ export async function putNote(
 ): Promise<Response> {
   const body = await readJson<NoteRequest>(request);
   const userId = user.id;
-  const date = requireStudyDate(body.date);
+  const date = requireStudyDateUpTo(
+    body.date,
+    studyDayKeyForInstant(Date.now()),
+  );
   const text = normalizeDailyNote(body.text);
 
   if (text) {

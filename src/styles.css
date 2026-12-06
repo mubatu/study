@@ -1146,14 +1146,19 @@ textarea:focus-visible {
   width: 100%;
   min-height: 50px;
   margin-bottom: 16px;
-  padding: 0 13px;
+  padding: 0 40px 0 15px;
   border: 1px solid var(--line);
   border-radius: 14px;
   outline: 0;
   color: var(--ink);
-  background: var(--surface);
+  /* Safari ignores height and radius on a native select, so draw our own arrow. */
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23687187' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 16px center;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .adjustment-sheet select:focus {
@@ -1170,7 +1175,7 @@ textarea:focus-visible {
   outline: 0;
   color: var(--ink);
   background: var(--surface);
-  font-size: 18px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1179,17 +1184,24 @@ textarea:focus-visible {
   box-shadow: 0 0 0 3px rgba(33, 87, 213, 0.08);
 }
 
+/* Safari puts the date text at the top of the box unless the field centers it. */
 .adjustment-sheet input[type="date"] {
-  display: block;
+  display: flex;
+  align-items: center;
+  height: 54px;
   margin-bottom: 16px;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   appearance: none;
   -webkit-appearance: none;
 }
 
 .adjustment-sheet input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
+}
+
+.adjustment-sheet input[type="date"]::-webkit-datetime-edit {
+  padding: 0;
 }
 
 .adjustment-sheet input::placeholder {

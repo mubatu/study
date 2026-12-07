@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type PointerEvent } from "react";
 import type { LeaderboardEntry, UserProfile } from "../../shared/contracts";
 import { formatDuration } from "../lib/format";
+import { StreakFlame } from "./Streak";
 
 interface LeaderboardRowProps {
   entry: LeaderboardEntry;
@@ -78,6 +79,22 @@ export function LeaderboardRow({
           <span>You</span>
         ) : null}
       </span>
+      <span id={`${rowId}-streak`} className="leaderboard-streak">
+        {entry.streak.days > 0 ? (
+          <>
+            <StreakFlame
+              days={entry.streak.days}
+              lit={entry.streak.todayDone}
+              size="row"
+            />
+            <span className="visually-hidden">
+              {entry.streak.days === 1
+                ? "1-day streak"
+                : `${entry.streak.days}-day streak`}
+            </span>
+          </>
+        ) : null}
+      </span>
       <strong id={`${rowId}-time`} className="leaderboard-time">
         {formatDuration(entry.totalSeconds)}
       </strong>
@@ -95,7 +112,7 @@ export function LeaderboardRow({
       className="leaderboard-row leaderboard-row--interactive"
       type="button"
       aria-label={`View ${entry.user.displayName}'s monthly study hours`}
-      aria-describedby={`${rowId}-rank ${rowId}-time${entry.isStudying ? ` ${rowId}-status` : ""}`}
+      aria-describedby={`${rowId}-rank ${rowId}-time${entry.isStudying ? ` ${rowId}-status` : ""}${entry.streak.days > 0 ? ` ${rowId}-streak` : ""}`}
       aria-haspopup="dialog"
       title="Press and hold to view monthly study hours"
       onPointerDown={startPress}

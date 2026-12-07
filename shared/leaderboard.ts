@@ -1,5 +1,5 @@
 import type { LeaderboardEntry } from "./contracts";
-import { cappedSessionEndMs } from "./studyTime";
+import { cappedSessionEndMs, isStretchCounting } from "./studyTime";
 
 export interface LeaderboardSessionRow {
   user_id: string;
@@ -21,6 +21,7 @@ interface RankedTotal {
   isStudying: boolean;
 }
 
+// rangeEndMs is the current time: open sessions count up to it.
 export function rankLeaderboardSessions(
   rows: LeaderboardSessionRow[],
   rangeStartMs: number,
@@ -48,7 +49,9 @@ export function rankLeaderboardSessions(
       isStudying: false,
     };
     current.totalMs += overlapEnd - overlapStart;
-    current.isStudying ||= row.ended_at_ms === null;
+    current.isStudying ||=
+      row.ended_at_ms === null &&
+      isStretchCounting(row.started_at_ms, rangeEndMs);
     totals.set(row.user_id, current);
   }
 
@@ -93,6 +96,8 @@ export function rankLeaderboardSessions(
       },
       totalSeconds: entry.totalSeconds,
       isStudying: entry.isStudying,
+      // Filled in by the Worker, which reads each person's history.
+      streak: { days: 0, todayDone: false },
     };
   });
 }

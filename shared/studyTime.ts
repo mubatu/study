@@ -43,6 +43,12 @@ export function cappedSessionEndMs(startMs: number, endMs: number): number {
   return Math.min(endMs, startMs + MAX_SESSION_DURATION_MS);
 }
 
+// An open stretch stops counting three hours after it started. Past that point
+// it is a timer someone forgot to stop, not someone studying.
+export function isStretchCounting(startMs: number, nowMs: number): boolean {
+  return nowMs < startMs + MAX_SESSION_DURATION_MS;
+}
+
 function getZonedParts(timestampMs: number): DateParts {
   const values: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
 

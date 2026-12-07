@@ -7,6 +7,8 @@ interface TimerPanelProps {
   activeSeconds: number;
   todaySeconds: number;
   pendingState: StudyState | null;
+  // The running stretch reached the three-hour cap and stopped counting.
+  capped: boolean;
   onStateChange: (nextState: StudyState) => void;
 }
 
@@ -84,19 +86,25 @@ export function TimerPanel({
   activeSeconds,
   todaySeconds,
   pendingState,
+  capped,
   onStateChange,
 }: TimerPanelProps) {
   const buttonProps = { pendingState, onStateChange };
+  const statusText = capped ? "Stopped counting" : STATUS_TEXT[state];
+  const timerLabel = capped
+    ? "3-hour limit reached · Stop to log your time"
+    : TIMER_LABEL[state];
+  const dotState = capped ? "paused" : state;
 
   return (
     <main className="timer-panel">
       <div className="status-line">
-        <span className={`status-dot status-dot--${state}`} />
-        <span>{STATUS_TEXT[state]}</span>
+        <span className={`status-dot status-dot--${dotState}`} />
+        <span>{statusText}</span>
       </div>
 
       <div className="timer-block">
-        <p className="timer-label">{TIMER_LABEL[state]}</p>
+        <p className="timer-label">{timerLabel}</p>
         <time
           className={`timer-value ${state === "paused" ? "timer-value--paused" : ""}`}
           aria-label={`${activeSeconds} seconds`}

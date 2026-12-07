@@ -11,7 +11,7 @@ import { normalizeProfileName } from "../lib/validation";
 
 interface GoogleSignInBody {
   credential?: unknown;
-  profile?: { mode?: unknown; name?: unknown };
+  profile?: { name?: unknown };
 }
 
 interface UserRow {
@@ -51,27 +51,9 @@ export async function postGoogleSignIn(
   let user = await findLinkedUser(env, identity.sub);
 
   if (!user) {
-    // An administrator can pre-link an existing name profile by setting its email.
-    await DB.prepare(
-      `UPDATE users
-          SET google_sub = ?
-        WHERE email = ?
-          AND google_sub IS NULL
-          AND id = (
-            SELECT id FROM users
-             WHERE email = ? AND google_sub IS NULL
-             LIMIT 1
-          )`,
-    )
-      .bind(identity.sub, identity.email, identity.email)
-      .run();
-    user = await findLinkedUser(env, identity.sub);
-  }
-
-  if (!user) {
-    const mode = body.profile?.mode;
-
-    if (mode === undefined) {
+    // Every name-only profile is linked to Google now, so a new Google account
+    // always gets a new profile.
+    if (body.profile === undefined) {
       const response: GoogleSignInResponse = {
         status: "needs_profile",
         suggestedName: Array.from(identity.name.trim()).slice(0, 40).join(""),
@@ -80,41 +62,20 @@ export async function postGoogleSignIn(
     }
 
     const normalized = normalizeProfileName(body.profile?.name);
-
-    if (mode === "create") {
-      await DB.prepare(
-        `INSERT OR IGNORE INTO users
-          (id, name_key, display_name, created_at_ms, google_sub, email)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+    await DB.prepare(
+      `INSERT OR IGNORE INTO users
+        (id, name_key, display_name, created_at_ms, google_sub, email)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        crypto.randomUUID(),
+        `google:${identity.sub}`,
+        normalized.displayName,
+        Date.now(),
+        identity.sub,
+        identity.email,
       )
-        .bind(
-          crypto.randomUUID(),
-          `google:${identity.sub}`,
-          normalized.displayName,
-          Date.now(),
-          identity.sub,
-          identity.email,
-        )
-        .run();
-    } else if (mode === "claim") {
-      const result = await DB.prepare(
-        `UPDATE users
-            SET google_sub = ?, email = ?
-          WHERE name_key = ?
-            AND google_sub IS NULL`,
-      )
-        .bind(identity.sub, identity.email, normalized.nameKey)
-        .run();
-
-      if (!result.meta.changes) {
-        throw new HttpError(
-          404,
-          "No unlinked profile uses that name. Check the spelling or create a new profile.",
-        );
-      }
-    } else {
-      throw new HttpError(400, "Profile mode must be create or claim.");
-    }
+      .run();
 
     user = await findLinkedUser(env, identity.sub);
     if (!user) throw new Error("Profile was not available after sign-in.");

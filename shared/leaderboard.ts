@@ -96,6 +96,8 @@ export function rankLeaderboardSessions(
       },
       totalSeconds: entry.totalSeconds,
       isStudying: entry.isStudying,
+      // Filled in by the Worker, which reads each person's history.
+      streak: { days: 0, todayDone: false },
     };
   });
 }

@@ -59,6 +59,23 @@ export interface StudyDayAdjustment {
   deltaSeconds: number;
 }
 
+export interface StudyStreakDay {
+  date: string;
+  // The day reached the 30 minutes a streak needs.
+  done: boolean;
+}
+
+export interface StudyStreak {
+  // Study days in a row with at least 30 minutes, through today when today
+  // has them, otherwise through yesterday.
+  days: number;
+  todayDone: boolean;
+  // The longest streak so far, the current one included.
+  best: number;
+  // The last seven study days, oldest first, ending today.
+  week: StudyStreakDay[];
+}
+
 export interface DashboardResponse {
   user: UserProfile;
   serverTime: string;
@@ -73,6 +90,7 @@ export interface DashboardResponse {
   sessions: StudySessionSpan[];
   adjustments: StudyDayAdjustment[];
   notes: DailyNote[];
+  streak: StudyStreak;
 }
 
 export interface StateResponse {
@@ -86,11 +104,14 @@ export type StudyAdjustmentOperation = "add" | "remove";
 
 export type LeaderboardPeriod = "today" | "month";
 
+export type LeaderboardStreak = Pick<StudyStreak, "days" | "todayDone">;
+
 export interface LeaderboardEntry {
   rank: number;
   user: UserProfile;
   totalSeconds: number;
   isStudying: boolean;
+  streak: LeaderboardStreak;
 }
 
 export interface LeaderboardResponse {

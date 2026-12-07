@@ -41,6 +41,20 @@ const dashboard: DashboardResponse = {
   sessions: [],
   adjustments: [],
   notes: [],
+  streak: {
+    days: 4,
+    todayDone: true,
+    best: 6,
+    week: [
+      { date: "2026-05-31", done: false },
+      { date: "2026-06-01", done: false },
+      { date: "2026-06-02", done: false },
+      { date: "2026-06-03", done: true },
+      { date: "2026-06-04", done: true },
+      { date: "2026-06-05", done: true },
+      { date: "2026-06-06", done: true },
+    ],
+  },
 };
 
 const todayLeaderboard: LeaderboardResponse = {
@@ -54,12 +68,14 @@ const todayLeaderboard: LeaderboardResponse = {
       user: { id: "ada", displayName: "Ada" },
       totalSeconds: 14_400,
       isStudying: true,
+      streak: { days: 12, todayDone: true },
     },
     {
       rank: 2,
       user: profile,
       totalSeconds: 13_320,
       isStudying: false,
+      streak: { days: 4, todayDone: true },
     },
   ],
   currentUser: {
@@ -67,6 +83,7 @@ const todayLeaderboard: LeaderboardResponse = {
     user: profile,
     totalSeconds: 13_320,
     isStudying: false,
+    streak: { days: 4, todayDone: true },
   },
 };
 
@@ -80,6 +97,7 @@ const monthLeaderboard: LeaderboardResponse = {
       user: { id: "cara", displayName: "Cara" },
       totalSeconds: 72_000,
       isStudying: false,
+      streak: { days: 0, todayDone: false },
     },
   ],
   currentUser: null,
@@ -214,6 +232,64 @@ describe("App", () => {
       "/api/auth/logout",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it("shows the daily streak and opens its details", async () => {
+    stubApi(async (input) => {
+      const url = String(input);
+      if (url.startsWith("/api/leaderboard")) {
+        return jsonResponse(todayLeaderboard);
+      }
+      return jsonResponse({
+        ...dashboard,
+        currentDay: { ...dashboard.currentDay, totalSeconds: 12 * 60 },
+        streak: {
+          ...dashboard.streak,
+          days: 3,
+          todayDone: false,
+          week: dashboard.streak.week.map((day, index) => ({
+            ...day,
+            done: index >= 3 && index < 6,
+          })),
+        },
+      });
+    });
+    const user = userEvent.setup();
+
+    render(<App />);
+    await user.click(
+      await screen.findByRole("button", {
+        name: "3-day streak, study today to keep it",
+      }),
+    );
+
+    const sheet = screen.getByRole("dialog", { name: "3-day streak" });
+    expect(sheet).toHaveTextContent(
+      "Study 18 more minutes today to keep your streak.",
+    );
+    expect(sheet).toHaveTextContent("12 of 30 min");
+    expect(sheet).toHaveTextContent("Best streak 6 days");
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows each person's streak on the leaderboard", async () => {
+    stubApi(async (input) => {
+      const url = String(input);
+      if (url.startsWith("/api/leaderboard")) {
+        return jsonResponse(todayLeaderboard);
+      }
+      return jsonResponse(dashboard);
+    });
+
+    render(<App />);
+    const leaderboard = await screen.findByRole("region", {
+      name: "Leaderboard",
+    });
+
+    expect(await within(leaderboard).findByText("12-day streak")).toBeInTheDocument();
+    expect(within(leaderboard).getByText("4-day streak")).toBeInTheDocument();
   });
 
   it("returns to sign-in when the session has expired", async () => {

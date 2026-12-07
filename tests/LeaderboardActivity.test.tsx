@@ -12,8 +12,8 @@ const leaderboard: LeaderboardResponse = {
   periodStart: "2026-06-30T03:00:00Z",
   periodEnd: "2026-07-01T02:00:00Z",
   entries: [
-    { rank: 1, user: other, totalSeconds: 7200, isStudying: true },
-    { rank: 2, user: profile, totalSeconds: 3600, isStudying: false },
+    { rank: 1, user: other, totalSeconds: 7200, isStudying: true, streak: { days: 3, todayDone: false } },
+    { rank: 2, user: profile, totalSeconds: 3600, isStudying: false, streak: { days: 0, todayDone: false } },
   ],
   currentUser: null,
 };

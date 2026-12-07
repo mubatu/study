@@ -20,12 +20,14 @@ import {
   studyDayKeyForInstant,
   studyDayBounds,
 } from "../shared/studyTime";
+import { withLiveToday } from "../shared/streak";
 import { ForgottenTimerDialog } from "./components/ForgottenTimerDialog";
 import { Leaderboard } from "./components/Leaderboard";
 import { StudyCalendar } from "./components/StudyCalendar";
 import { StudyAdjustmentSheet } from "./components/StudyAdjustmentSheet";
 import { TimerPanel } from "./components/TimerPanel";
 import { LoginScreen } from "./components/LoginScreen";
+import { StreakBadge, StreakSheet } from "./components/Streak";
 import { BookMark } from "./components/Icons";
 import {
   adjustStudyTime,
@@ -71,6 +73,7 @@ function App() {
     "paused" | "resting" | null
   >(null);
   const [forgottenError, setForgottenError] = useState<string | null>(null);
+  const [streakOpen, setStreakOpen] = useState(false);
   const [notePending, setNotePending] = useState(false);
   const [adjustmentOpen, setAdjustmentOpen] = useState(false);
   const [adjustmentPending, setAdjustmentPending] = useState(false);
@@ -93,6 +96,7 @@ function App() {
     setLeaderboardError(null);
     setForgottenTarget(null);
     setForgottenError(null);
+    setStreakOpen(false);
   }, []);
 
   const loadSession = useCallback(async () => {
@@ -286,6 +290,13 @@ function App() {
         !isStretchCounting(activeSinceMs, serverMs + elapsedSinceSnapshotMs),
     };
   }, [clockMs, dashboard, snapshotReceivedAt]);
+
+  // Lights today's flame as soon as the live total reaches 30 minutes.
+  const streak = useMemo(
+    () =>
+      dashboard ? withLiveToday(dashboard.streak, liveValues.todaySeconds) : null,
+    [dashboard, liveValues.todaySeconds],
+  );
 
   function handleStateChange(nextState: StudyState) {
     if (!profile || !dashboard || pendingState) return;
@@ -542,10 +553,23 @@ function App() {
             <strong>{profile.displayName}</strong>
           </div>
         </div>
-        <button className="text-button" type="button" onClick={() => void handleSignOut()}>
-          Sign out
-        </button>
+        <div className="profile-header-actions">
+          {streak ? (
+            <StreakBadge streak={streak} onOpen={() => setStreakOpen(true)} />
+          ) : null}
+          <button className="text-button" type="button" onClick={() => void handleSignOut()}>
+            Sign out
+          </button>
+        </div>
       </header>
+
+      {streakOpen && streak ? (
+        <StreakSheet
+          streak={streak}
+          todaySeconds={liveValues.todaySeconds}
+          onClose={() => setStreakOpen(false)}
+        />
+      ) : null}
 
       {error ? (
         <div className="error-banner" role="alert">
@@ -580,6 +604,7 @@ function App() {
             data={leaderboard}
             period={leaderboardPeriod}
             currentUserId={profile.id}
+            currentUserStreak={streak ?? undefined}
             loading={leaderboardLoading}
             error={leaderboardError}
             onPeriodChange={setLeaderboardPeriod}

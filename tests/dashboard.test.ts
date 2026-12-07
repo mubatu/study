@@ -164,4 +164,53 @@ describe("dashboard session spans", () => {
       { date: "2026-06-06", deltaSeconds: -900 },
     ]);
   });
+
+  it("builds the streak from sessions and adjustments together", async () => {
+    const dashboard = await buildDashboard(
+      createEnv(
+        [
+          {
+            id: "june-4",
+            user_id: userId,
+            started_at_ms: Date.parse("2026-06-04T08:00:00Z"),
+            ended_at_ms: Date.parse("2026-06-04T08:45:00Z"),
+          },
+          {
+            id: "june-5",
+            user_id: userId,
+            started_at_ms: Date.parse("2026-06-05T08:00:00Z"),
+            ended_at_ms: Date.parse("2026-06-05T08:20:00Z"),
+          },
+          {
+            id: "today",
+            user_id: userId,
+            started_at_ms: Date.parse("2026-06-06T09:50:00Z"),
+            ended_at_ms: null,
+          },
+        ],
+        [
+          {
+            user_id: userId,
+            study_date: "2026-06-05",
+            delta_seconds: 600,
+            session_delta: 1,
+          },
+        ],
+      ),
+      userId,
+      "2026-06",
+      nowMs,
+    );
+
+    expect(dashboard.streak).toMatchObject({
+      days: 2,
+      todayDone: false,
+      best: 2,
+    });
+    expect(dashboard.streak.week.slice(-3)).toEqual([
+      { date: "2026-06-04", done: true },
+      { date: "2026-06-05", done: true },
+      { date: "2026-06-06", done: false },
+    ]);
+  });
 });

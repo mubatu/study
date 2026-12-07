@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type {
+  LeaderboardEntry,
   LeaderboardPeriod,
   LeaderboardResponse,
+  LeaderboardStreak,
   UserProfile,
 } from "../../shared/contracts";
 import { currentStudyMonth } from "../lib/format";
@@ -14,6 +16,8 @@ interface LeaderboardProps {
   currentUserId: string;
   loading: boolean;
   error: string | null;
+  // The header's live streak, so your row lights at the same moment.
+  currentUserStreak?: LeaderboardStreak;
   onPeriodChange: (period: LeaderboardPeriod) => void;
   onRetry: () => void;
 }
@@ -24,6 +28,7 @@ export function Leaderboard({
   currentUserId,
   loading,
   error,
+  currentUserStreak,
   onPeriodChange,
   onRetry,
 }: LeaderboardProps) {
@@ -32,6 +37,10 @@ export function Leaderboard({
   const currentIsOutsideTop =
     visibleData?.currentUser &&
     !visibleData.entries.some((entry) => entry.user.id === currentUserId);
+  const withLiveStreak = (entry: LeaderboardEntry): LeaderboardEntry =>
+    entry.user.id === currentUserId && currentUserStreak
+      ? { ...entry, streak: currentUserStreak }
+      : entry;
 
   return (
     <section className="leaderboard" aria-labelledby="leaderboard-title">
@@ -91,7 +100,7 @@ export function Leaderboard({
         {visibleData?.entries.map((entry) => (
           <LeaderboardRow
             key={entry.user.id}
-            entry={entry}
+            entry={withLiveStreak(entry)}
             currentUserId={currentUserId}
             onViewActivity={setActivityUser}
           />
@@ -105,7 +114,7 @@ export function Leaderboard({
               <span />
             </div>
             <LeaderboardRow
-              entry={visibleData.currentUser}
+              entry={withLiveStreak(visibleData.currentUser)}
               currentUserId={currentUserId}
               onViewActivity={setActivityUser}
             />

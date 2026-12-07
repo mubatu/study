@@ -11,6 +11,7 @@ with static assets, and Cloudflare D1.
 - Daily totals using a 06:00 to 05:59 `Europe/Istanbul` study day
 - Monthly calendar history with session counts
 - Brief notes attached to individual study days
+- Daily streak: study days in a row with at least 30 minutes, shown as a flame in the header and on the leaderboard
 - Today and current-month leaderboards with live-session totals
 - Press-and-hold leaderboard profiles to view monthly daily hours without notes
 - Sessions that continue across page closures and devices

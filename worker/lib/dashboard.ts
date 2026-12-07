@@ -16,6 +16,7 @@ import {
 } from "../../shared/studyTime";
 import type { Env } from "./env";
 import { HttpError } from "./http";
+import { readStreak } from "./streak";
 import { readTimer } from "./timer";
 
 interface UserRow {
@@ -71,7 +72,7 @@ export async function buildDashboard(
   const rangeStart = Math.min(currentBounds.startMs, requestedBounds.startMs);
   const rangeEnd = Math.max(currentBounds.endMs, requestedBounds.endMs);
 
-  const [result, noteResult, adjustmentResult, timer] = await Promise.all([
+  const [result, noteResult, adjustmentResult, timer, streak] = await Promise.all([
     env.DB.prepare(
       `SELECT id, COALESCE(run_id, id) AS run_id, started_at_ms, ended_at_ms
          FROM study_sessions
@@ -104,6 +105,7 @@ export async function buildDashboard(
       .bind(userId, `${month}-%`, currentDayKey)
       .all<AdjustmentRow>(),
     readTimer(env, userId, nowMs),
+    readStreak(env, userId, nowMs),
   ]);
 
   const sessions = result.results.map((session) => ({
@@ -220,5 +222,6 @@ export async function buildDashboard(
     sessions: sessionSpans,
     adjustments,
     notes,
+    streak,
   };
 }

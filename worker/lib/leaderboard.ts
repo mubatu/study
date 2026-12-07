@@ -1,4 +1,5 @@
 import type {
+  LeaderboardEntry,
   LeaderboardPeriod,
   LeaderboardResponse,
 } from "../../shared/contracts";
@@ -15,6 +16,7 @@ import {
 } from "../../shared/studyTime";
 import type { Env } from "./env";
 import { getUser } from "./dashboard";
+import { readLeaderboardStreaks } from "./streak";
 
 export async function buildLeaderboard(
   env: Env,
@@ -78,12 +80,22 @@ export async function buildLeaderboard(
     adjustmentResult.results,
   );
 
+  const entries = ranked.slice(0, 20);
+  const currentUser = ranked.find((entry) => entry.user.id === userId) ?? null;
+  const shown = new Set(entries.map((entry) => entry.user.id));
+  if (currentUser) shown.add(currentUser.user.id);
+  const streaks = await readLeaderboardStreaks(env, [...shown], nowMs);
+  const withStreak = (entry: LeaderboardEntry): LeaderboardEntry => ({
+    ...entry,
+    streak: streaks.get(entry.user.id) ?? entry.streak,
+  });
+
   return {
     serverTime: new Date(nowMs).toISOString(),
     period,
     periodStart: new Date(rangeStartMs).toISOString(),
     periodEnd: new Date(rangeEndMs).toISOString(),
-    entries: ranked.slice(0, 20),
-    currentUser: ranked.find((entry) => entry.user.id === userId) ?? null,
+    entries: entries.map(withStreak),
+    currentUser: currentUser ? withStreak(currentUser) : null,
   };
 }
